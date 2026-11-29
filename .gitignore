@@ -1,0 +1,23 @@
+# Bin
+/bin/
+
+# Logs
+*.log
+
+# Temporary files
+*.tmp
+*.temp
+
+# Editor swap files
+*.swp
+*.swo
+
+# IDE
+.idea/
+.vscode/
+
+# macOS
+.DS_Store
+
+# env
+.env.*
