@@ -1,0 +1,79 @@
+version: '3'
+
+vars:
+  CLI_PACKAGE: go.microcore.dev/auth-service/cmd/cli
+  VERSION:
+    sh: git describe --tags --always --dirty 2>/dev/null || echo dev
+  COMMIT:
+    sh: git rev-parse --short HEAD 2>/dev/null || echo none
+  DATE:
+    sh: date -u +%Y-%m-%dT%H:%M:%SZ
+
+  MIGRATE_ENV: .env.migrate
+  MIGRATE_CMD: ./cmd migrate
+
+tasks:
+  default:
+    desc: Run migrate
+    cmds:
+      - task: migrate
+
+  build:
+    desc: Build binary with version metadata
+    summary: |
+      Builds the binary for a specific OS and Arch.
+      Injects version, commit hash, and build date into the binary.
+    cmds:
+      - |
+        CGO_ENABLED=0 \
+        GOOS={{.BUILD_OS | default OS}} \
+        GOARCH={{.BUILD_ARCH | default ARCH}} \
+        go build -trimpath \
+        -ldflags "-s -w \
+          -X '{{.CLI_PACKAGE}}.Version={{.VERSION}}' \
+          -X '{{.CLI_PACKAGE}}.Commit={{.COMMIT}}' \
+          -X '{{.CLI_PACKAGE}}.BuildDate={{.DATE}}'" \
+        -o ./bin/auth-service_{{.BUILD_OS | default OS}}_{{.BUILD_ARCH | default ARCH}} \
+        ./cmd
+
+  clean:
+    desc: Delete bin/
+    cmds:
+      - rm -rf bin/
+
+  migrate:
+    desc: Run migrate
+    dotenv: ['{{.MIGRATE_ENV}}']
+    cmds:
+      - go run {{.MIGRATE_CMD}}
+
+  env:
+    desc: Create .env files
+    cmds:
+      - cp example.env.migrate {{.MIGRATE_ENV}}
+
+  lint:
+    desc: Run linters
+    cmds:
+      - go tool golangci-lint run --timeout=5m
+
+  test:
+    desc: Run tests
+    cmds:
+      - go test -v -race -timeout 5m ./...
+
+  wire:
+    desc: Gen wire
+    cmds:
+      - go tool wire ./...
+
+  mock:
+    desc: Gen mocks
+    cmds:
+      - go tool mockery
+
+  gen:
+    desc: Generates all code
+    cmds:
+      - task wire
+      - task mock
